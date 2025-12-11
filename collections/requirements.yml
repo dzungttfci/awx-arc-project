@@ -1,4 +1,3 @@
 collections:
   - name: azure.azcollection
-  - name: azure.arc.azcmagent
-
+  - name: community.general   # optional: many helper modules (get_url, etc.)
