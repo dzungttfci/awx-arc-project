@@ -1,0 +1,49 @@
+---
+- name: "Onboard Linux Servers to Azure Arc-enabled servers with Public endpoint connectivity"
+  hosts: all
+  become: yes
+
+  vars:
+    azure:
+      service_principal_id: "8ab83000-23c4-4a9b-9c61-6bef447ca660"
+      service_principal_secret: "{{ lookup('env', 'AZURE_SP_SECRET') }}"
+      resource_group: "dz-arc"
+      tenant_id: "493923b6-2110-4872-bcac-a89e2ef3b3e2"
+      subscription_id: "b255b582-da1c-455e-ab2d-b15de4b57239"
+      location: "southeastasia"
+      gateway_id: "/subscriptions/b255b582-da1c-455e-ab2d-b15de4b57239/resourceGroups/dz-arc/providers/Microsoft.HybridCompute/gateways/arc_gateway"
+
+  tasks:
+
+    - name: Check if azcmagent is installed
+      stat:
+        path: /usr/bin/azcmagent
+      register: azcmagent_status
+
+    - name: Download azcmagent installer
+      get_url:
+        url: https://aka.ms/azcmagent
+        dest: /tmp/install_azcmagent.sh
+        mode: "700"
+      when: not azcmagent_status.stat.exists
+
+    - name: Install azcmagent
+      shell: bash /tmp/install_azcmagent.sh
+      when: not azcmagent_status.stat.exists
+
+    - name: Check Arc connection status
+      command: azcmagent check
+      register: arc_check
+      ignore_errors: yes
+
+    - name: Connect to Azure Arc
+      shell: |
+        azcmagent connect \
+          --service-principal-id "{{ azure.service_principal_id }}" \
+          --service-principal-secret "{{ azure.service_principal_secret }}" \
+          --resource-group "{{ azure.resource_group }}" \
+          --tenant-id "{{ azure.tenant_id }}" \
+          --location "{{ azure.location }}" \
+          --subscription-id "{{ azure.subscription_id }}"
+      when: arc_check.rc != 0
+
